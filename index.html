@@ -42,7 +42,8 @@
     }
     .hero-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .bubble { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 12px 0; font-size: 14px; }
-    .mascot { font-size: 44px; text-align: center; line-height: 1.1; margin: 6px 0 12px; user-select: none; }
+    .mascot { text-align: center; margin: 6px 0 12px; user-select: none; }
+    .mascot img, .mascot svg { width: 120px; height: auto; display: inline-block; }
     .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .stat-box { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 13px; text-align: center; }
     .btn {
@@ -99,7 +100,7 @@
           <span class="pill" id="netBadge" style="padding:3px 8px;font-size:11px;">Online</span>
         </div>
         <div class="bubble" id="mascotBubble">Anki queues: Learn/Relearn (due now) -&gt; Review (4AM day) -&gt; New -&gt; Learn-ahead.</div>
-        <div class="mascot" id="mascotIcon">🤖</div>
+        <div class="mascot" id="mascotIcon"><svg viewBox="0 0 120 130" xmlns="http://www.w3.org/2000/svg"><ellipse cx="60" cy="120" rx="36" ry="8" fill="#c5d8f8" opacity="0.5"/><rect x="20" y="38" width="80" height="72" rx="36" fill="#6aabf7"/><rect x="20" y="38" width="80" height="72" rx="36" fill="url(#kbg)"/><defs><linearGradient id="kbg" x1="60" y1="38" x2="60" y2="110" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#90c4ff" stop-opacity="0.6"/><stop offset="1" stop-color="#4a90e2" stop-opacity="0.3"/></linearGradient></defs><circle cx="60" cy="22" r="6" fill="#6aabf7"/><rect x="57" y="28" width="6" height="12" rx="3" fill="#6aabf7"/><ellipse cx="6" cy="74" rx="6" ry="10" fill="#6aabf7"/><ellipse cx="114" cy="74" rx="6" ry="10" fill="#6aabf7"/><ellipse cx="43" cy="68" rx="10" ry="11" fill="#fff"/><ellipse cx="77" cy="68" rx="10" ry="11" fill="#fff"/><circle cx="45" cy="69" r="5" fill="#2a3a5c"/><circle cx="79" cy="69" r="5" fill="#2a3a5c"/><circle cx="47" cy="67" r="2" fill="#fff"/><circle cx="81" cy="67" r="2" fill="#fff"/><ellipse cx="60" cy="84" rx="7" ry="4" fill="#4a7fcb" opacity="0.5"/><path d="M50 92 Q60 100 70 92" stroke="#4a7fcb" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></div>
         <div class="stats-row">
           <div class="stat-box" id="retentionStat">Retention: --</div>
           <div class="stat-box" id="goalStat">Due now: 0</div>
@@ -675,10 +676,10 @@
 
     document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     document.getElementById('startBtn').addEventListener('click', startSession);
+    const MASCOT_SVG = document.getElementById('mascotIcon').innerHTML;
     document.getElementById('mascotCard').addEventListener('click', () => {
       mascotIdx = (mascotIdx + 1) % MASCOT_MODES.length;
       document.getElementById('mascotBubble').textContent = MASCOT_MODES[mascotIdx];
-      document.getElementById('mascotIcon').textContent = ['🤖', '👀', '💾'][mascotIdx];
     });
 
     bindSetting('newCapInput', 'newCap', v => Math.max(0, Number(v) || 0));
