@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#f5f7fb" />
+  <title>Koto Offline SRS (Anki Mode)</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --line: #e2e8f0;
+      --again: #dc2626;
+      --hard: #d97706;
+      --good: #059669;
+      --easy: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    }
+    .wrap { max-width: 520px; margin: 0 auto; padding: 16px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .top h1 { margin: 0; font-size: 24px; }
+    .pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .hero {
+      background: linear-gradient(180deg, #eef4ff, #ffffff);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 16px;
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+    .hero-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .bubble { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 12px 0; font-size: 14px; }
+    .mascot { font-size: 44px; text-align: center; line-height: 1.1; margin: 6px 0 12px; user-select: none; }
+    .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat-box { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 13px; text-align: center; }
+    .btn {
+      width: 100%; border: 0; border-radius: 14px; padding: 14px 16px;
+      font-size: 16px; font-weight: 700; background: var(--ink); color: #fff; cursor: pointer;
+    }
+    .submeta { text-align: center; color: var(--muted); font-size: 12px; margin: 8px 0 14px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+    .deck-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .counts { display: flex; gap: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .c-new { color: #2563eb; } .c-learn { color: #d97706; } .c-due { color: #059669; }
+    .row-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .chip { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; background: #fff; }
+    .field { margin-top: 12px; }
+    .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .field-check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
+    .field-check input { width: auto; }
+    .status { margin-top: 10px; font-size: 12px; color: var(--muted); word-break: break-word; }
+    .nav {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: rgba(255,255,255,0.96); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--line);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+    }
+    .nav button { border: 0; background: none; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 2px; cursor: pointer; }
+    .nav button.active { color: var(--accent); }
+    .hidden { display: none; }
+    .jp-big { font-size: 36px; font-weight: 700; text-align: center; margin: 12px 0 4px; }
+    .grade-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+    .grade-grid button {
+      padding: 10px 4px; border-radius: 12px; border: 1px solid var(--line);
+      background: #fff; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .grade-grid button span { font-size: 11px; font-weight: 500; color: var(--muted); }
+    .g-again { color: var(--again); } .g-hard { color: var(--hard); } .g-good { color: var(--good); } .g-easy { color: var(--easy); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1 id="greeting">Good evening</h1>
+        <div id="dateStr" style="color:var(--muted);font-size:13px;"></div>
+      </div>
+      <div class="pill" id="newCapPill">New/day: 20</div>
+    </div>
+
+    <section id="tab-decks">
+      <div class="hero" id="mascotCard" title="Tap to cycle mascot mode">
+        <div class="hero-head">
+          <strong>Koto <span class="pill" style="padding:3px 8px;font-size:11px;">Anki 4AM</span></strong>
+          <span class="pill" id="netBadge" style="padding:3px 8px;font-size:11px;">Online</span>
+        </div>
+        <div class="bubble" id="mascotBubble">Anki queues: Learn/Relearn (due now) -&gt; Review (4AM day) -&gt; New -&gt; Learn-ahead.</div>
+        <div class="mascot" id="mascotIcon">🤖</div>
+        <div class="stats-row">
+          <div class="stat-box" id="retentionStat">Retention: --</div>
+          <div class="stat-box" id="goalStat">Due now: 0</div>
+        </div>
+      </div>
+      <button class="btn" id="startBtn">Start study session</button>
+      <div class="submeta" id="queueSummary"></div>
+      <div id="deckList"></div>
+    </section>
+
+    <section id="tab-study" class="hidden">
+      <div class="card" id="studyBox"></div>
+    </section>
+
+    <section id="tab-reviewed" class="hidden">
+      <div class="card">
+        <input id="searchInput" placeholder="Search kanji, reading, meaning, or tag..." />
+        <div class="row-actions">
+          <button class="chip" id="filterReviewedBtn">Reviewed</button>
+          <button class="chip" id="filterLapsesBtn">Lapses &gt; 0</button>
+          <button class="chip" id="filterLeechBtn">Leeches</button>
+          <button class="chip" id="filterSuspendedBtn">Suspended</button>
+        </div>
+      </div>
+      <div id="reviewedList"></div>
+    </section>
+
+    <section id="tab-import" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0;">Import Backup JSON or Kaishi 1.5k JSON</h3>
+        <input type="file" id="jsonFile" accept=".json,application/json" />
+        <div class="field">
+          <label for="newCapInput">Daily New Card Limit</label>
+          <input type="number" id="newCapInput" min="0" max="500" value="20" />
+        </div>
+        <div class="field">
+          <label for="reviewCapInput">Daily Review Card Limit (0 = unlimited)</label>
+          <input type="number" id="reviewCapInput" min="0" max="5000" value="200" />
+        </div>
+        <div class="field">
+          <label for="learnStepsInput">Learning Steps (e.g. 1m 10m)</label>
+          <input type="text" id="learnStepsInput" value="1m 10m" />
+        </div>
+        <div class="field">
+          <label for="relearnStepsInput">Relearning Steps (e.g. 10m)</label>
+          <input type="text" id="relearnStepsInput" value="10m" />
+        </div>
+        <div class="field">
+          <label for="gradDaysInput">Graduating Interval (days)</label>
+          <input type="number" id="gradDaysInput" min="1" max="30" value="1" />
+        </div>
+        <div class="field">
+          <label for="easyDaysInput">Easy Interval (days)</label>
+          <input type="number" id="easyDaysInput" min="1" max="60" value="4" />
+        </div>
+        <div class="field">
+          <label for="intervalModInput">Interval Modifier (default 1.0)</label>
+          <input type="number" id="intervalModInput" min="0.5" max="2.0" step="0.05" value="1.0" />
+        </div>
+        <div class="field">
+          <label for="lapseMultInput">Lapse New Interval Multiplier (0.0 - 1.0)</label>
+          <input type="number" id="lapseMultInput" min="0" max="1" step="0.05" value="0.2" />
+        </div>
+        <div class="field">
+          <label for="maxIvlInput">Maximum Interval (days)</label>
+          <input type="number" id="maxIvlInput" min="30" max="36500" value="36500" />
+        </div>
+        <div class="field">
+          <label for="learnAheadInput">Learn Ahead Limit (minutes)</label>
+          <input type="number" id="learnAheadInput" min="0" max="120" value="20" />
+        </div>
+        <div class="field">
+          <label for="leechThreshInput">Leech Threshold (lapses)</label>
+          <input type="number" id="leechThreshInput" min="1" max="50" value="8" />
+        </div>
+        <div class="field">
+          <label for="leechActionSelect">Leech Action</label>
+          <select id="leechActionSelect">
+            <option value="tag">Tag only (keep visible)</option>
+            <option value="suspend">Auto-suspend at threshold</option>
+          </select>
+        </div>
+        <label class="field-check">
+          <input type="checkbox" id="burySiblingsInput" checked />
+          <span>Bury sibling cards (same word) until next 4:00 AM day</span>
+        </label>
+        <div class="row-actions">
+          <button class="chip" id="exportBtn">Export Backup JSON</button>
+          <button class="chip" id="migrateLegacyBtn">Migrate Old Local Data</button>
+          <button class="chip" id="resyncBtn">Shift Future dueAt to Now</button>
+        </div>
+        <div class="status" id="swStatus">Service Worker: checking...</div>
+        <div class="status" id="importStatus"></div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="nav">
+    <button data-tab="decks" class="active">Decks</button>
+    <button data-tab="study">Study</button>
+    <button data-tab="reviewed">Reviewed</button>
+    <button data-tab="import">Import</button>
+  </nav>
+
+  <script>
+    const DAY_MS = 86400000;
+    const ROLLOVER_HOUR = 4;
+    const MIN_EASE = 1.3;
+    const STORAGE_KEY = 'koto_srs_anki_v2';
+    const LEGACY_KEYS = ['koto_srs_anki_v1', 'koto_srs_v3', 'kotonoha_srs_state', 'kotonoha-srs'];
+    const MASCOT_MODES = [
+      'Anki queues: Learn/Relearn (due now) -> Review (4AM day) -> New -> Learn-ahead.',
+      'Furigana off on front: recall kanji + reading first, then verify polite vs. casual.',
+      'Backup JSON restores reps, lapses, ease, intervals, and queue states.'
+    ];
+
+    let mascotIdx = 0;
+    let state = loadState();
+    let learningPool = [];
+    let reviewPool = [];
+    let newPool = [];
+    let currentCard = null;
+    let showBack = false;
+    let showFuriganaBack = true;
+    let reviewedFilter = 'reviewed';
+    let undoStack = [];
+    let waitTimer = null;
+
+    function defaultSettings() {
+      return {
+        newCap: 20,
+        reviewCap: 200,
+        learnSteps: '1m 10m',
+        relearnSteps: '10m',
+        graduatingDays: 1,
+        easyDays: 4,
+        intervalModifier: 1.0,
+        lapseMult: 0.2,
+        maxInterval: 36500,
+        learnAheadMin: 20,
+        leechThreshold: 8,
+        leechAction: 'tag',
+        burySiblings: true
+      };
+    }
+
+    function parseStepsMs(str, fallbackMs) {
+      const tokens = String(str || '').trim().split(/[\s,]+/).filter(Boolean);
+      const out = tokens.map(t => {
+        const m = t.match(/^(\d+(?:\.\d+)?)([smhd]?)$/i);
+        if (!m) return null;
+        const val = parseFloat(m[1]);
+        const unit = (m[2] || 'm').toLowerCase();
+        if (unit === 's') return val * 1000;
+        if (unit === 'm') return val * 60000;
+        if (unit === 'h') return val * 3600000;
+        if (unit === 'd') return val * DAY_MS;
+        return null;
+      }).filter(v => v && v > 0);
+      return out.length ? out : fallbackMs;
+    }
+
+    function fmtDuration(ms) {
+      if (ms < 60000) return `${Math.max(1, Math.round(ms / 1000))}s`;
+      if (ms < 3600000) return `${Math.round(ms / 60000)}m`;
+      if (ms < DAY_MS) return `${+(ms / 3600000).toFixed(1)}h`;
+      const days = Math.round(ms / DAY_MS);
+      if (days >= 30) return `${+(days / 30).toFixed(1)}mo`;
+      return `${days}d`;
+    }
+
+    function normalizeCard(c, idx = 0) {
+      const fields = (c && typeof c.fields === 'object' && c.fields) ? c.fields : {};
+      const word = String(c?.word ?? fields['Word'] ?? fields['Front'] ?? '').trim();
+      const reading = String(c?.reading ?? fields['Word Reading'] ?? fields['Reading'] ?? '').trim();
+      const meaning = String(
+        c?.meaning ?? c?.back ?? c?.english ?? fields['Word Meaning'] ?? fields['Meaning'] ?? ''
+      ).trim();
+      const casualJp = String(c?.casualJp ?? c?.sentence ?? fields['Sentence'] ?? '').trim();
+      const politeJp = String(c?.politeJp ?? fields['Sentence Polite'] ?? casualJp).trim();
+      return {
+        id: c?.id ?? `card_${Date.now()}_${idx}`,
+        deck: c?.deck || 'kaishi',
+        tag: c?.tag || 'Kaishi 1.5k',
+        pos: c?.pos || 'Vocab',
+        word,
+        ruby: c?.ruby || word,
+        reading,
+        meaning,
+        casualJp,
+        casualEn: String(c?.casualEn ?? fields['Sentence Meaning'] ?? '').trim(),
+        politeJp,
+        politeEn: String(c?.politeEn ?? '').trim(),
+        note: String(c?.note ?? '').trim(),
+        queue: Number.isFinite(Number(c?.queue)) ? Number(c.queue) : 0,
+        step: Number.isFinite(Number(c?.step)) ? Number(c.step) : 0,
+        reps: Number.isFinite(Number(c?.reps)) ? Number(c.reps) : 0,
+        lapses: Number.isFinite(Number(c?.lapses)) ? Number(c.lapses) : 0,
+        ease: Number.isFinite(Number(c?.ease)) ? Math.max(MIN_EASE, Number(c.ease)) : 2.5,
+        intervalDays: Number.isFinite(Number(c?.intervalDays)) ? Number(c.intervalDays) : 0,
+        dueAt: Number.isFinite(Number(c?.dueAt)) ? Number(c.dueAt) : Date.now(),
+        suspended: Boolean(c?.suspended),
+        leech: Boolean(c?.leech),
+        buriedDay: Number.isFinite(Number(c?.buriedDay)) ? Number(c.buriedDay) : -1
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (raw && Array.isArray(raw.cards)) {
+          return { ...defaultSettings(), ...raw, cards: raw.cards.map(normalizeCard) };
+        }
+      } catch {}
+      return { ...defaultSettings(), cards: [] };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function ankiDayIndex(ts = Date.now()) {
+      const shifted = new Date(ts - ROLLOVER_HOUR * 3600000);
+      return Math.floor(Date.UTC(shifted.getFullYear(), shifted.getMonth(), shifted.getDate()) / DAY_MS);
+    }
+
+    function dueAtForAnkiDay(dayIdx) {
+      const ref = new Date(dayIdx * DAY_MS);
+      return new Date(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate(), ROLLOVER_HOUR, 0, 0, 0).getTime();
+    }
+
+    function fuzzDays(days, applyFuzz) {
+      const maxIvl = Math.max(1, Number(state.maxInterval) || 36500);
+      const clamped = Math.min(maxIvl, days);
+      if (!applyFuzz || clamped < 2.5) return Math.max(1, Math.round(clamped));
+      let factor = 0.05;
+      if (clamped < 7) factor = 0.15;
+      else if (clamped < 20) factor = 0.10;
+      const delta = Math.max(1, Math.round(clamped * factor));
+      const fuzzed = Math.round(clamped + (Math.random() * 2 - 1) * delta);
+      return Math.max(1, Math.min(maxIvl, fuzzed));
+    }
+
+    function isAvailable(card, today = ankiDayIndex()) {
+      return !card.suspended && card.buriedDay !== today;
+    }
+
+    function isDueReview(card, now = Date.now()) {
+      const today = ankiDayIndex(now);
+      return isAvailable(card, today) && card.queue === 2 && ankiDayIndex(card.dueAt) <= today;
+    }
+
+    function isDueLearning(card, now = Date.now()) {
+      const today = ankiDayIndex(now);
+      return isAvailable(card, today) && (card.queue === 1 || card.queue === 3) && (card.dueAt || 0) <= now;
+    }
+
+    function computeNextState(rawCard, rating, now = Date.now(), applyFuzz = true) {
+      const c = { ...rawCard };
+      const today = ankiDayIndex(now);
+      const learnSteps = parseStepsMs(state.learnSteps, [60000, 600000]);
+      const relearnSteps = parseStepsMs(state.relearnSteps, [600000]);
+      const ivlMod = Math.max(0.5, Number(state.intervalModifier) || 1.0);
+      const gradDays = Math.max(1, Number(state.graduatingDays) || 1);
+      const easyDays = Math.max(1, Number(state.easyDays) || 4);
+      const maxIvl = Math.max(1, Number(state.maxInterval) || 36500);
+
+      c.reps = (c.reps || 0) + 1;
+      let label = '';
+
+      if (c.queue === 0 || c.queue === 1) {
+        if (rating === 'again') {
+          c.queue = 1; c.step = 0; c.dueAt = now + learnSteps[0];
+          label = fmtDuration(learnSteps[0]);
+        } else if (rating === 'hard') {
+          c.queue = 1;
+          const wait = c.step === 0 && learnSteps.length > 1
+            ? (learnSteps[0] + learnSteps[1]) / 2
+            : (learnSteps[c.step] || learnSteps[0]) * 1.5;
+          c.dueAt = now + wait;
+          label = fmtDuration(wait);
+        } else if (rating === 'good') {
+          if (c.step + 1 < learnSteps.length) {
+            c.queue = 1; c.step += 1; c.dueAt = now + learnSteps[c.step];
+            label = fmtDuration(learnSteps[c.step]);
+          } else {
+            c.queue = 2; c.step = 0;
+            c.intervalDays = Math.min(maxIvl, gradDays);
+            c.dueAt = dueAtForAnkiDay(today + c.intervalDays);
+            label = `${c.intervalDays}d`;
+          }
+        } else if (rating === 'easy') {
+          c.queue = 2; c.step = 0;
+          c.intervalDays = Math.min(maxIvl, easyDays);
+          c.dueAt = dueAtForAnkiDay(today + c.intervalDays);
+          label = `${c.intervalDays}d`;
+        }
+        return { card: c, label };
+      }
+
+      if (c.queue === 3) {
+        if (rating === 'again') {
+          c.step = 0; c.dueAt = now + relearnSteps[0];
+          label = fmtDuration(relearnSteps[0]);
+        } else if (rating === 'hard') {
+          const wait = (relearnSteps[c.step] || relearnSteps[0]) * 1.5;
+          c.dueAt = now + wait;
+          label = fmtDuration(wait);
+        } else if (rating === 'good') {
+          if (c.step + 1 < relearnSteps.length) {
+            c.step += 1; c.dueAt = now + relearnSteps[c.step];
+            label = fmtDuration(relearnSteps[c.step]);
+          } else {
+            c.queue = 2; c.step = 0;
+            c.intervalDays = Math.max(1, Math.min(maxIvl, c.intervalDays || 1));
+            c.dueAt = dueAtForAnkiDay(today + c.intervalDays);
+            label = `${c.intervalDays}d`;
+          }
+        } else if (rating === 'easy') {
+          c.queue = 2; c.step = 0;
+          c.intervalDays = Math.max(2, Math.min(maxIvl, (c.intervalDays || 1) + 1));
+          c.dueAt = dueAtForAnkiDay(today + c.intervalDays);
+          label = `${c.intervalDays}d`;
+        }
+        return { card: c, label };
+      }
+
+      const prevIvl = Math.max(1, c.intervalDays || 1);
+      if (rating === 'again') {
+        c.lapses = (c.lapses || 0) + 1;
+        c.ease = Math.max(MIN_EASE, +(c.ease - 0.2).toFixed(2));
+        const mult = Math.max(0, Math.min(1, Number(state.lapseMult) || 0));
+        c.intervalDays = Math.max(1, Math.min(maxIvl, Math.round(prevIvl * mult)));
+        c.queue = 3; c.step = 0; c.dueAt = now + relearnSteps[0];
+        if (c.lapses >= (Number(state.leechThreshold) || 8)) {
+          c.leech = true;
+          if (state.leechAction === 'suspend') c.suspended = true;
+        }
+        label = fmtDuration(relearnSteps[0]);
+      } else if (rating === 'hard') {
+        c.ease = Math.max(MIN_EASE, +(c.ease - 0.15).toFixed(2));
+        c.intervalDays = fuzzDays(Math.max(prevIvl + 1, prevIvl * 1.2 * ivlMod), applyFuzz);
+        c.dueAt = dueAtForAnkiDay(today + c.intervalDays);
+        label = `${c.intervalDays}d`;
+      } else if (rating === 'good') {
+        c.intervalDays = fuzzDays(Math.max(prevIvl + 1, prevIvl * c.ease * ivlMod), applyFuzz);
+        c.dueAt = dueAtForAnkiDay(today + c.intervalDays);
+        label = `${c.intervalDays}d`;
+      } else if (rating === 'easy') {
+        c.ease = +(c.ease + 0.15).toFixed(2);
+        c.intervalDays = fuzzDays(Math.max(prevIvl + 2, prevIvl * c.ease * 1.3 * ivlMod), applyFuzz);
+        c.dueAt = dueAtForAnkiDay(today + c.intervalDays);
+        label = `${c.intervalDays}d`;
+      }
+      return { card: c, label };
+    }
+
+    function syncSettingsInputs() {
+      document.getElementById('newCapInput').value = state.newCap;
+      document.getElementById('reviewCapInput').value = state.reviewCap;
+      document.getElementById('learnStepsInput').value = state.learnSteps;
+      document.getElementById('relearnStepsInput').value = state.relearnSteps;
+      document.getElementById('gradDaysInput').value = state.graduatingDays;
+      document.getElementById('easyDaysInput').value = state.easyDays;
+      document.getElementById('intervalModInput').value = state.intervalModifier;
+      document.getElementById('lapseMultInput').value = state.lapseMult;
+      document.getElementById('maxIvlInput').value = state.maxInterval;
+      document.getElementById('learnAheadInput').value = state.learnAheadMin;
+      document.getElementById('leechThreshInput').value = state.leechThreshold;
+      document.getElementById('leechActionSelect').value = state.leechAction;
+      document.getElementById('burySiblingsInput').checked = Boolean(state.burySiblings);
+      document.getElementById('newCapPill').textContent = `New/day: ${state.newCap}`;
+    }
+
+    function renderDecks() {
+      const now = Date.now();
+      const today = ankiDayIndex(now);
+      const decks = [
+        { id: 'kaishi', title: 'Kaishi Core Vocab', sub: 'High-frequency words & kanji' },
+        { id: 'grammar', title: 'N5->N4 Clean Grammar', sub: 'Patterns & connectors' },
+        { id: 'register', title: 'Casual (る) <-> Polite (ます)', sub: 'Register shifts' }
+      ];
+      let totalDue = 0, totalLearn = 0, totalNew = 0, totalReviewed = 0, totalLapses = 0;
+
+      document.getElementById('deckList').innerHTML = decks.map(d => {
+        const cards = state.cards.filter(c => (c.deck || 'kaishi') === d.id);
+        const n = cards.filter(c => isAvailable(c, today) && c.queue === 0).length;
+        const l = cards.filter(c => isDueLearning(c, now)).length;
+        const u = cards.filter(c => isDueReview(c, now)).length;
+        totalNew += n; totalLearn += l; totalDue += u;
+        return `<div class="card"><div class="deck-row"><div><strong>${d.title}</strong><div style="color:var(--muted);font-size:13px;">${d.sub}</div></div><div class="counts"><span class="c-new">${Math.min(n, state.newCap)}/${n}</span><span class="c-learn">${l}</span><span class="c-due">${u}</span></div></div></div>`;
+      }).join('');
+
+      state.cards.forEach(c => { if ((c.reps || 0) > 0) totalReviewed++; totalLapses += (c.lapses || 0); });
+      const ret = totalReviewed ? Math.max(0, Math.round((1 - totalLapses / Math.max(totalReviewed + totalLapses, 1)) * 100)) : 0;
+      const cappedDue = state.reviewCap > 0 ? Math.min(totalDue, state.reviewCap) : totalDue;
+      document.getElementById('retentionStat').textContent = `Retention: ${ret}%`;
+      document.getElementById('goalStat').textContent = `Due now: ${cappedDue}`;
+      document.getElementById('startBtn').textContent = `Start study session (${cappedDue + totalLearn} due/learn)`;
+      document.getElementById('queueSummary').textContent = `${state.cards.length} total • ${totalReviewed} reviewed • ${Math.min(totalNew, state.newCap)} new capped`;
+      syncSettingsInputs();
+    }
+
+    function pickNextCard(forceLearn = false) {
+      if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
+      const now = Date.now();
+      learningPool.sort((a, b) => (a.dueAt || 0) - (b.dueAt || 0));
+
+      const readyLearnIdx = learningPool.findIndex(c => (c.dueAt || 0) <= now);
+      if (readyLearnIdx >= 0) return learningPool.splice(readyLearnIdx, 1)[0];
+      if (reviewPool.length) return reviewPool.shift();
+      if (newPool.length) return newPool.shift();
+
+      const aheadMs = (Number(state.learnAheadMin) || 20) * 60000;
+      if (learningPool.length && (forceLearn || learningPool[0].dueAt <= now + aheadMs)) {
+        return learningPool.shift();
+      }
+      return null;
+    }
+
+    function startSession() {
+      const now = Date.now();
+      const today = ankiDayIndex(now);
+      learningPool = state.cards.filter(c => isAvailable(c, today) && (c.queue === 1 || c.queue === 3));
+      const allDue = state.cards.filter(c => isDueReview(c, now));
+      reviewPool = state.reviewCap > 0 ? allDue.slice(0, state.reviewCap) : allDue;
+      newPool = state.cards.filter(c => isAvailable(c, today) && c.queue === 0).slice(0, state.newCap);
+      undoStack = [];
+      currentCard = pickNextCard();
+      showBack = false;
+      switchTab('study');
+      renderStudy();
+    }
+
+    window.gradeCard = quality => {
+      if (!currentCard) return;
+      const now = Date.now();
+      const today = ankiDayIndex(now);
+      const buriedIds = [];
+      const snapshot = { ...currentCard };
+      const { card: updated } = computeNextState(currentCard, quality, now, true);
+      Object.assign(currentCard, updated);
+
+      if (state.burySiblings && currentCard.word) {
+        state.cards.forEach(sib => {
+          if (sib.id !== currentCard.id && sib.word === currentCard.word && !sib.suspended && sib.buriedDay !== today) {
+            sib.buriedDay = today;
+            buriedIds.push(sib.id);
+          }
+        });
+        learningPool = learningPool.filter(c => !buriedIds.includes(c.id));
+        reviewPool = reviewPool.filter(c => !buriedIds.includes(c.id));
+        newPool = newPool.filter(c => !buriedIds.includes(c.id));
+      }
+
+      if (!currentCard.suspended && (currentCard.queue === 1 || currentCard.queue === 3)) {
+        learningPool.push(currentCard);
+      }
+
+      undoStack.push({ cardId: currentCard.id, snapshot, buriedIds });
+      saveState();
+      currentCard = pickNextCard();
+      showBack = false;
+      renderStudy();
+      renderDecks();
+    };
+
+    window.undoLast = () => {
+      const last = undoStack.pop();
+      if (!last) return;
+      const target = state.cards.find(c => c.id === last.cardId);
+      if (!target) return;
+      Object.assign(target, last.snapshot);
+      last.buriedIds.forEach(id => {
+        const sib = state.cards.find(c => c.id === id);
+        if (sib) sib.buriedDay = -1;
+      });
+      learningPool = learningPool.filter(c => c.id !== target.id);
+      currentCard = target;
+      showBack = false;
+      saveState();
+      renderStudy();
+      renderDecks();
+    };
+
+    function renderStudy() {
+      const box = document.getElementById('studyBox');
+      if (!currentCard) {
+        if (learningPool.length) {
+          const waitMs = Math.max(1000, learningPool[0].dueAt - Date.now());
+          box.innerHTML = `<strong>Waiting for next learning card (${fmtDuration(waitMs)})</strong>
+            <div class="row-actions">
+              <button class="chip" onclick="currentCard=pickNextCard(true);showBack=false;renderStudy();">Study early</button>
+              ${undoStack.length ? '<button class="chip" onclick="undoLast()">Undo</button>' : ''}
+            </div>`;
+          waitTimer = setTimeout(() => { currentCard = pickNextCard(); renderStudy(); }, Math.min(waitMs, 10000));
+          return;
+        }
+        box.innerHTML = `<strong>Queue clear.</strong><div style="color:var(--muted);margin-top:6px;">Due/learn items are done for now.</div>
+          ${undoStack.length ? '<div class="row-actions"><button class="chip" onclick="undoLast()">Undo last</button></div>' : ''}`;
+        return;
+      }
+      const pAgain = computeNextState(currentCard, 'again', Date.now(), false).label;
+      const pHard  = computeNextState(currentCard, 'hard',  Date.now(), false).label;
+      const pGood  = computeNextState(currentCard, 'good',  Date.now(), false).label;
+      const pEasy  = computeNextState(currentCard, 'easy',  Date.now(), false).label;
+
+      box.innerHTML = `
+        <div class="deck-row" style="color:var(--muted);font-size:12px;">
+          <span>${currentCard.tag || currentCard.deck} • q:${currentCard.queue} • ease:${currentCard.ease} • ivl:${currentCard.intervalDays}d</span>
+          ${undoStack.length ? '<button class="chip" onclick="undoLast()" style="padding:3px 8px;">Undo</button>' : ''}
+        </div>
+        <div class="jp-big">${currentCard.word || ''}</div>
+        ${showBack ? `
+          <div style="text-align:center;font-size:18px;color:var(--accent);">${showFuriganaBack ? (currentCard.reading || '') : ''}</div>
+          <div style="text-align:center;font-weight:700;margin:8px 0;">${currentCard.meaning || ''}</div>
+          <div style="font-size:14px;margin-top:8px;">${currentCard.politeJp || currentCard.casualJp || ''}</div>
+          <div class="row-actions"><button class="chip" onclick="showFuriganaBack=!showFuriganaBack;renderStudy();">Toggle furigana</button></div>
+          <div class="grade-grid">
+            <button class="g-again" onclick="gradeCard('again')">Again<span>${pAgain}</span></button>
+            <button class="g-hard" onclick="gradeCard('hard')">Hard<span>${pHard}</span></button>
+            <button class="g-good" onclick="gradeCard('good')">Good<span>${pGood}</span></button>
+            <button class="g-easy" onclick="gradeCard('easy')">Easy<span>${pEasy}</span></button>
+          </div>
+        ` : `<button class="btn" style="margin-top:14px;" onclick="showBack=true;renderStudy();">Show answer</button>`}
+      `;
+    }
+
+    function renderReviewed() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = state.cards.filter(c => {
+        if (reviewedFilter === 'reviewed' && !((c.reps || 0) > 0 || c.queue === 2 || c.queue === 3)) return false;
+        if (reviewedFilter === 'lapses' && !((c.lapses || 0) > 0)) return false;
+        if (reviewedFilter === 'leech' && !(c.leech || (c.lapses || 0) >= (Number(state.leechThreshold) || 8))) return false;
+        if (reviewedFilter === 'suspended' && !c.suspended) return false;
+        if (!q) return true;
+        return [c.word, c.reading, c.meaning, c.tag].some(v => String(v || '').toLowerCase().includes(q));
+      }).slice(0, 80);
+
+      document.getElementById('reviewedList').innerHTML = filtered.map(c => `
+        <div class="card">
+          <div class="deck-row">
+            <div><strong>${c.word}</strong> <span style="color:var(--muted);">(${c.reading || ''})</span><div style="font-size:14px;">${c.meaning || ''}</div></div>
+            <div style="font-size:12px;color:var(--muted);text-align:right;">reps ${c.reps}<br/>lapses ${c.lapses}</div>
+          </div>
+          <div class="row-actions">
+            <button class="chip" onclick="toggleSuspend('${c.id}')">${c.suspended ? 'Unsuspend' : 'Suspend'}</button>
+            <button class="chip" onclick="resetCard('${c.id}')">Reset to New</button>
+          </div>
+        </div>
+      `).join('') || '<div class="card">No matching cards.</div>';
+    }
+
+    window.toggleSuspend = id => { const c = state.cards.find(x => x.id === id); if (c) { c.suspended = !c.suspended; saveState(); renderReviewed(); renderDecks(); } };
+    window.resetCard = id => { const c = state.cards.find(x => x.id === id); if (c) { c.queue = 0; c.step = 0; c.reps = 0; c.lapses = 0; c.leech = false; c.suspended = false; c.buriedDay = -1; c.dueAt = Date.now(); saveState(); renderReviewed(); renderDecks(); } };
+
+    function switchTab(name) {
+      ['decks', 'study', 'reviewed', 'import'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name);
+        document.querySelector(`.nav button[data-tab="${t}"]`).classList.toggle('active', t === name);
+      });
+      if (name === 'reviewed') renderReviewed();
+      if (name === 'decks') renderDecks();
+    }
+
+    function bindSetting(id, key, parser, eventName = 'change') {
+      document.getElementById(id).addEventListener(eventName, e => {
+        state[key] = parser(e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+        saveState();
+        renderDecks();
+      });
+    }
+
+    document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    document.getElementById('startBtn').addEventListener('click', startSession);
+    document.getElementById('mascotCard').addEventListener('click', () => {
+      mascotIdx = (mascotIdx + 1) % MASCOT_MODES.length;
+      document.getElementById('mascotBubble').textContent = MASCOT_MODES[mascotIdx];
+      document.getElementById('mascotIcon').textContent = ['🤖', '👀', '💾'][mascotIdx];
+    });
+
+    bindSetting('newCapInput', 'newCap', v => Math.max(0, Number(v) || 0));
+    bindSetting('reviewCapInput', 'reviewCap', v => Math.max(0, Number(v) || 0));
+    bindSetting('learnStepsInput', 'learnSteps', v => String(v || '1m 10m').trim());
+    bindSetting('relearnStepsInput', 'relearnSteps', v => String(v || '10m').trim());
+    bindSetting('gradDaysInput', 'graduatingDays', v => Math.max(1, Number(v) || 1));
+    bindSetting('easyDaysInput', 'easyDays', v => Math.max(1, Number(v) || 4));
+    bindSetting('intervalModInput', 'intervalModifier', v => Math.max(0.5, Number(v) || 1.0));
+    bindSetting('lapseMultInput', 'lapseMult', v => Math.max(0, Math.min(1, Number(v) || 0)));
+    bindSetting('maxIvlInput', 'maxInterval', v => Math.max(30, Number(v) || 36500));
+    bindSetting('learnAheadInput', 'learnAheadMin', v => Math.max(0, Number(v) || 20));
+    bindSetting('leechThreshInput', 'leechThreshold', v => Math.max(1, Number(v) || 8));
+    bindSetting('leechActionSelect', 'leechAction', v => v === 'suspend' ? 'suspend' : 'tag');
+    bindSetting('burySiblingsInput', 'burySiblings', Boolean);
+
+    document.getElementById('searchInput').addEventListener('input', renderReviewed);
+    document.getElementById('filterReviewedBtn').addEventListener('click', () => { reviewedFilter = 'reviewed'; renderReviewed(); });
+    document.getElementById('filterLapsesBtn').addEventListener('click', () => { reviewedFilter = 'lapses'; renderReviewed(); });
+    document.getElementById('filterLeechBtn').addEventListener('click', () => { reviewedFilter = 'leech'; renderReviewed(); });
+    document.getElementById('filterSuspendedBtn').addEventListener('click', () => { reviewedFilter = 'suspended'; renderReviewed(); });
+
+    document.getElementById('jsonFile').addEventListener('change', async e => {
+      const file = e.target.files?.[0]; if (!file) return;
+      const parsed = JSON.parse(await file.text());
+      const rawCards = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.cards) ? parsed.cards : null);
+      if (!rawCards) {
+        document.getElementById('importStatus').textContent = 'Invalid JSON: expected { cards: [...] } or a Kaishi array.';
+        return;
+      }
+      const filtered = rawCards.filter(c => !String(c?.word ?? c?.fields?.Word ?? '').startsWith('Welcome to Kaishi'));
+      state.cards = filtered.map((c, i) => normalizeCard(c, i));
+      saveState();
+      document.getElementById('importStatus').textContent = `Imported ${state.cards.length} cards from ${file.name}.`;
+      renderDecks();
+      switchTab('decks');
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const payload = { version: 2, exportedAt: new Date().toISOString(), settings: { ...state, cards: undefined }, cards: state.cards };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `kotonoha-srs-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    });
+
+    document.getElementById('migrateLegacyBtn').addEventListener('click', () => {
+      for (const key of LEGACY_KEYS) {
+        try {
+          const raw = JSON.parse(localStorage.getItem(key));
+          if (raw && Array.isArray(raw.cards) && raw.cards.length) {
+            state.cards = raw.cards.map(normalizeCard);
+            saveState();
+            document.getElementById('importStatus').textContent = `Migrated ${state.cards.length} cards from ${key}.`;
+            renderDecks();
+            return;
+          }
+        } catch {}
+      }
+      document.getElementById('importStatus').textContent = 'No legacy localStorage deck found; use Restore Backup JSON.';
+    });
+
+    document.getElementById('resyncBtn').addEventListener('click', () => {
+      const now = Date.now();
+      const reviewed = state.cards.filter(c => c.queue === 2 && (c.dueAt || 0) > now);
+      if (!reviewed.length) {
+        document.getElementById('importStatus').textContent = 'No future-dated review cards to shift.';
+        return;
+      }
+      const minDue = Math.min(...reviewed.map(c => c.dueAt));
+      reviewed.forEach(c => { c.dueAt = now + (c.dueAt - minDue); });
+      saveState();
+      document.getElementById('importStatus').textContent = `Shifted ${reviewed.length} review cards closer to now.`;
+      renderDecks();
+    });
+
+    function updateNetBadge() {
+      const online = navigator.onLine;
+      document.getElementById('netBadge').textContent = online ? 'Online' : 'Offline Ready';
+    }
+    window.addEventListener('online', updateNetBadge);
+    window.addEventListener('offline', updateNetBadge);
+    updateNetBadge();
+
+    const hr = new Date().getHours();
+    document.getElementById('greeting').textContent = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    document.getElementById('dateStr').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    renderDecks();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js', { scope: './' })
+        .then(reg => { document.getElementById('swStatus').textContent = `Service Worker: active (${reg.scope})`; })
+        .catch(err => { document.getElementById('swStatus').textContent = `Service Worker: failed (${err.message}) — deploy sw.js beside index.html.`; });
+    } else {
+      document.getElementById('swStatus').textContent = 'Service Worker: unsupported in this browser.';
+    }
+  </script>
+</body>
+</html>
